@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+
+# Services run on the host; Prometheus runs in Docker and reaches the host's loopback through host.docker.internal.
+# Metrics are served on each service's loopback-only management port (no token; the network boundary is the control).
+scrape_configs:
+  - job_name: payment-api
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:20010"], labels: { service: payment-api } }]
+  - job_name: orchestrator
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:20011"], labels: { service: orchestrator } }]
+  - job_name: ledger-service
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:20012"], labels: { service: ledger-service } }]
+  - job_name: fraud-screening
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:20013"], labels: { service: fraud-screening } }]
+  - job_name: reconciliation
+    metrics_path: /actuator/prometheus
+    static_configs: [{ targets: ["host.docker.internal:20014"], labels: { service: reconciliation } }]

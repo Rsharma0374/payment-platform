@@ -1,0 +1,21 @@
+# Kafka client security for production (SECURITY A1/A6, SEC-10): SASL/SCRAM-SHA-512, over TLS by default.
+# Imported by the prod profile of every service that uses Kafka. No defaults for the secrets: a missing
+# KAFKA_USERNAME / KAFKA_PASSWORD / KAFKA_BOOTSTRAP_SERVERS fails startup (KafkaSecurityGuard) instead of leaving
+# an unresolved placeholder that would only show up later as failed authentication.
+#
+# KAFKA_SECURITY_PROTOCOL is SASL_SSL unless told otherwise (SASL_PLAINTEXT only for an isolated test broker).
+# A broker certificate from a private CA: point the JVM at the CA with JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStore=...
+# The password is placed inside a JAAS string: it must not contain a double quote or backslash.
+payments:
+  kafka:
+    secure-required: true      # makes KafkaSecurityGuard refuse to start if any of the above is missing
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    security:
+      protocol: ${KAFKA_SECURITY_PROTOCOL:SASL_SSL}
+    properties:
+      sasl.mechanism: SCRAM-SHA-512
+      sasl.jaas.config: >-
+        org.apache.kafka.common.security.scram.ScramLoginModule required
+        username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";

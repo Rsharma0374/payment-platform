@@ -1,0 +1,50 @@
+# Payments SAGA orchestrator. Install: sudo cp payments-orchestrator.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now payments-orchestrator
+# Secrets live in /etc/payments/orchestrator.env (root:payments, mode 0640 or stricter; see env.example for the NAMES only).
+[Unit]
+Description=Payments SAGA orchestrator
+Documentation=https://github.com/Rsharma0374/payment-platform
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=payments
+Group=payments
+WorkingDirectory=/opt/payments/orchestrator
+EnvironmentFile=/etc/payments/orchestrator.env
+Environment=MANAGEMENT_PORT=20011
+ExecStart=/usr/bin/java -Xmx384m -XX:+ExitOnOutOfMemoryError -jar /opt/payments/orchestrator/orchestrator.jar --spring.profiles.active=prod
+# SIGTERM -> Spring graceful shutdown (stop polling, finish the in-flight record, flush the outbox, <= 30 s)
+# -> exit 143, which is a clean stop, not a failure.
+KillSignal=SIGTERM
+SuccessExitStatus=143
+TimeoutStopSec=45
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+# Hardening (SECURITY A8): no new privileges, read-only OS, private /tmp, only the sockets the service needs.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

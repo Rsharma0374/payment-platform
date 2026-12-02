@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/fraud_db
+    username: fraud_svc
+    # DEV ONLY default; matches infra/postgres/init.sql. Override via FRAUD_DB_PASSWORD (.env).
+    password: ${FRAUD_DB_PASSWORD:fraud_dev}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    # migrations run as the schema owner; the app itself connects as fraud_svc (least privilege)
+    user: fraud_owner
+    password: ${FRAUD_OWNER_PASSWORD:fraud_owner_dev}
+  data:
+    redis:
+      host: localhost
+      port: ${REDIS_PORT:6380}
+payments:
+  security:
+    permit-swagger: true
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+logging:
+  level:
+    com.guardianservices.payments: DEBUG
+management:
+  server:
+    # actuator (metrics for Prometheus) lives on a loopback-only port, never on the public one (SECURITY A3/A8)
+    port: 20013
+    address: 127.0.0.1

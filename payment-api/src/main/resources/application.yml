@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: payment-api
+  config:
+    import: classpath:payments-common.yml
+  data:
+    redis:
+      timeout: 200ms
+      connect-timeout: 200ms
+  datasource:
+    hikari:
+      connection-timeout: 2000        # a saturated pool fails fast (-> 503) instead of hanging requests for 30 s
+  jdbc:
+    template:
+      query-timeout: 2s               # ARCHITECTURE section 14: 2 s budget on repository calls in API paths; the
+                                      # driver cancels the statement (a time limiter cannot cancel blocking JDBC)
+server:
+  port: 10010
+payments:
+  approval:
+    threshold-minor-units: 10000000      # INR 1,00,000.00 (README); transfers at or above wait for a CHECKER
+    expiry: 24h
+  idempotency:
+    ttl: 24h
+resilience4j:
+  bulkhead:
+    instances:
+      transfers-write: { max-concurrent-calls: 40, max-wait-duration: 0 }    # fail fast rather than queue
+      transfers-read:  { max-concurrent-calls: 100, max-wait-duration: 0 }
+      approvals:       { max-concurrent-calls: 20, max-wait-duration: 0 }
+  circuitbreaker:
+    instances:
+      redis-idempotency:                # the Redis fast path is an optimisation: when it is down, stop paying for it
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+# DLQ inspection / replay (OPS): only the topics this service consumes
+payments.dlq.topics: payments.transfer.status
+# Flyway runs as the schema OWNER; the application connects as payments_svc (ADR-0018)
+spring.flyway.placeholders.app_role: payments_svc

@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    # No defaults: startup fails fast if a required secret is missing.
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 20
+  flyway:
+    # SEC-15: the service never migrates and never holds the owner credentials; run the jar with
+    # --spring.profiles.active=prod,migrate (scripts/systemd/payments-migrate@.service) before starting a new version
+    enabled: false
+server:
+  # internal services bind to loopback; only Kong fronts payment-api (SECURITY.md A8)
+  address: ${BIND_ADDRESS:127.0.0.1}
+logging:
+  level:
+    root: INFO
+    com.guardianservices.payments: INFO
+management:
+  server:
+    # actuator (metrics for Prometheus) lives on a loopback-only port, never on the public one (SECURITY A3/A8)
+    port: ${MANAGEMENT_PORT:20014}
+    address: ${MANAGEMENT_ADDRESS:127.0.0.1}   # 0.0.0.0 only behind a NetworkPolicy (infra/k8s)
+# refuse to start against a schema that is behind the code (SchemaVersionGuard)
+payments.schema.require-current: true

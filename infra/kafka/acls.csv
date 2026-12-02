@@ -1,0 +1,55 @@
+# Kafka ACL policy, one row per grant (SECURITY A1/A6, SEC-10). Principals are SASL/SCRAM users named after the service.
+# Columns: principal, operation, resource type (TOPIC|GROUP), resource name, pattern type (LITERAL|PREFIXED)
+# Applied by infra/kafka/secure-setup.sh; the same file drives KafkaSecurityIT, so the policy that is tested is the policy that ships.
+# Default is deny (allow.everyone.if.no.acl.found=false): anything not listed here is refused.
+# Each service may WRITE the .dlq of the topics it consumes (the error handler) and READ it (the OPS DLQ API), and may
+# WRITE the topics it consumes (OPS DLQ replay republishes there; the consumer-side ProducerPolicy keeps the original claim).
+# reconciliation does not use Kafka and has no principal.
+#
+# --- payment-api
+payment-api,WRITE,TOPIC,payments.transfer.events,LITERAL
+payment-api,WRITE,TOPIC,payments.audit,LITERAL
+payment-api,READ,TOPIC,payments.transfer.status,LITERAL
+payment-api,WRITE,TOPIC,payments.transfer.status,LITERAL
+payment-api,READ,TOPIC,payments.transfer.status.dlq,LITERAL
+payment-api,WRITE,TOPIC,payments.transfer.status.dlq,LITERAL
+payment-api,READ,GROUP,payment-api,LITERAL
+# --- orchestrator
+orchestrator,READ,TOPIC,payments.transfer.events,LITERAL
+orchestrator,WRITE,TOPIC,payments.transfer.events,LITERAL
+orchestrator,READ,TOPIC,payments.saga.replies,LITERAL
+orchestrator,WRITE,TOPIC,payments.saga.replies,LITERAL
+orchestrator,READ,TOPIC,payments.transfer.events.dlq,LITERAL
+orchestrator,WRITE,TOPIC,payments.transfer.events.dlq,LITERAL
+orchestrator,READ,TOPIC,payments.saga.replies.dlq,LITERAL
+orchestrator,WRITE,TOPIC,payments.saga.replies.dlq,LITERAL
+orchestrator,WRITE,TOPIC,payments.saga.commands.ledger,LITERAL
+orchestrator,WRITE,TOPIC,payments.saga.commands.fraud,LITERAL
+orchestrator,WRITE,TOPIC,payments.transfer.status,LITERAL
+orchestrator,WRITE,TOPIC,payments.audit,LITERAL
+orchestrator,READ,GROUP,orchestrator,LITERAL
+orchestrator,READ,GROUP,orchestrator-replies,LITERAL
+# --- ledger-service
+ledger-service,READ,TOPIC,payments.saga.commands.ledger,LITERAL
+ledger-service,WRITE,TOPIC,payments.saga.commands.ledger,LITERAL
+ledger-service,READ,TOPIC,payments.saga.commands.ledger.dlq,LITERAL
+ledger-service,WRITE,TOPIC,payments.saga.commands.ledger.dlq,LITERAL
+ledger-service,WRITE,TOPIC,payments.saga.replies,LITERAL
+ledger-service,WRITE,TOPIC,payments.audit,LITERAL
+ledger-service,READ,GROUP,ledger-service,LITERAL
+# --- fraud-screening (its Kafka Streams application id is fraud-screening-velocity: group and internal topics share that prefix)
+fraud-screening,READ,TOPIC,payments.saga.commands.fraud,LITERAL
+fraud-screening,WRITE,TOPIC,payments.saga.commands.fraud,LITERAL
+fraud-screening,READ,TOPIC,payments.saga.commands.fraud.dlq,LITERAL
+fraud-screening,WRITE,TOPIC,payments.saga.commands.fraud.dlq,LITERAL
+fraud-screening,READ,TOPIC,payments.transfer.events,LITERAL
+fraud-screening,WRITE,TOPIC,payments.saga.replies,LITERAL
+fraud-screening,WRITE,TOPIC,payments.fraud.holdqueue,LITERAL
+fraud-screening,WRITE,TOPIC,payments.audit,LITERAL
+fraud-screening,READ,GROUP,fraud-screening,LITERAL
+fraud-screening,READ,GROUP,fraud-screening-velocity,PREFIXED
+fraud-screening,READ,TOPIC,fraud-screening-velocity,PREFIXED
+fraud-screening,WRITE,TOPIC,fraud-screening-velocity,PREFIXED
+fraud-screening,CREATE,TOPIC,fraud-screening-velocity,PREFIXED
+fraud-screening,DESCRIBE,TOPIC,fraud-screening-velocity,PREFIXED
+fraud-screening,DELETE,TOPIC,fraud-screening-velocity,PREFIXED

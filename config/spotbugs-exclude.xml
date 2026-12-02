@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!-- Spring-managed beans and Lombok/record accessors legitimately hold references -->
+    <Match><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
+    <!-- Spring Security matchers / Spring MVC are not subject to CSRF here: stateless bearer-token API -->
+    <Match><Bug pattern="SPRING_CSRF_PROTECTION_DISABLED,SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
+    <!-- Generated-code noise -->
+    <Match><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
+    <!-- Value is validated against ^[A-Za-z0-9._-]{1,64}$ before being echoed, otherwise a fresh UUID is used -->
+    <Match>
+        <Class name="com.guardianservices.payments.common.telemetry.CorrelationIdFilter"/>
+        <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
+    </Match>
+    <!-- Retry jitter only de-synchronises competing retries; it has no security role -->
+    <Match>
+        <Class name="com.guardianservices.payments.ledger.commands.LedgerCommandProcessor"/>
+        <Bug pattern="PREDICTABLE_RANDOM"/>
+    </Match>
+</FindBugsFilter>

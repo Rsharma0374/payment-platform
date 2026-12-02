@@ -1,0 +1,107 @@
+# Dev infrastructure. Ports are bound to loopback only (SECURITY.md A8).
+# DEV-ONLY credentials live in postgres/init.sql; never reuse them outside a laptop.
+name: payments-infra
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: payments-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-postgres_dev_admin}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  # Redpanda speaks the Kafka wire protocol, so the services' Kafka clients connect to it unchanged on 127.0.0.1:9092.
+  redpanda:
+    image: redpandadata/redpanda:v25.1.2
+    container_name: payments-redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=768M
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://localhost:9092
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - redpandadata:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --exit-when-healthy >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    mem_limit: 1g
+
+  redis:
+    image: redis:7-alpine
+    container_name: payments-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 128m
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: payments-prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: payments-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+    mem_limit: 256m
+
+  # Optional tracing backend: docker compose --profile tracing up -d jaeger
+  # OTLP is published on 14317/14318 (not 4317/4318) so it never clashes with another collector on the host.
+  jaeger:
+    image: jaegertracing/all-in-one:1.64.0
+    container_name: payments-jaeger
+    profiles: ["tracing"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      MEMORY_MAX_TRACES: "5000"     # in-memory storage: keep the newest 5000 traces so it never outgrows mem_limit
+    ports:
+      - "127.0.0.1:16686:16686"   # UI
+      - "127.0.0.1:14317:4317"    # OTLP gRPC
+      - "127.0.0.1:14318:4318"    # OTLP HTTP
+    mem_limit: 512m
+
+volumes:
+  pgdata:
+  redpandadata:

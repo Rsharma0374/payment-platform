@@ -1,0 +1,48 @@
+# Default deny, then open exactly what the platform needs (SECURITY A8).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny-ingress}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# Only the ingress controller (Kong, fronting payment-api) reaches the public API port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-edge-to-payment-api}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: payment-api}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kong}}
+      ports: [{port: 10010}]
+---
+# ledger-service read API: reconciliation (service account) calls it; nothing else in the cluster does.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-recon-to-ledger}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: ledger-service}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: reconciliation}}
+      ports: [{port: 10012}]
+---
+# Management ports (health, metrics): Prometheus only. The kubelet's own probes are not subject to NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: allow-prometheus-to-management}
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/part-of: payments}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+      ports:
+        - {port: 20010}
+        - {port: 20011}
+        - {port: 20012}
+        - {port: 20013}
+        - {port: 20014}

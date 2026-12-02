@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: orchestrator
+  config:
+    import: classpath:payments-common.yml
+server:
+  port: 10011
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        saga.step.duration: true      # saga_step_duration_seconds_bucket for histogram_quantile() per step
+payments:
+  orchestrator:
+    command-timeout: 60s       # a command with no reply for this long is re-issued by the recovery sweeper
+    sweep-interval: 30s
+    max-command-attempts: 5    # distinct commands per step when the ledger reports transient CONTENTION
+    archive-after: 90d         # COMPLETED / FAILED sagas older than this move to saga_archive (nightly, 02:30)
+    archive-batch: 500
+# DLQ inspection / replay (OPS): only the topics this service consumes
+payments.dlq.topics: payments.transfer.events,payments.saga.replies
+# Flyway runs as the schema OWNER; the application connects as saga_svc (ADR-0018)
+spring.flyway.placeholders.app_role: saga_svc

@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: ledger-service
+  config:
+    import: classpath:payments-common.yml
+server:
+  port: 10012
+spring.flyway.placeholders.app_role: ledger_svc
+# DLQ inspection / replay (OPS): only the topics this service consumes
+payments.dlq.topics: payments.saga.commands.ledger

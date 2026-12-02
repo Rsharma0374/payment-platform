@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: reconciliation
+  config:
+    import: classpath:payments-common.yml
+server:
+  port: 10014
+payments:
+  outbox:
+    enabled: false
+  recon:
+    cron: "0 30 23 * * *"                                   # README: EOD run
+    zone: UTC                                               # business dates are UTC days, like the ledger's
+    settlement:
+      source: filesystem                                    # filesystem | s3
+      dir: ${RECON_SETTLEMENT_DIR:./infra/settlement}
+      require-checksum: true                                # a settlement-YYYY-MM-DD.csv.sha256 manifest must match
+      max-bytes: 52428800                                   # 50 MB (SECURITY A4)
+      s3:
+        bucket: ${RECON_S3_BUCKET:payments-settlement}
+        region: ${AWS_REGION:us-east-1}
+        endpoint: ${RECON_S3_ENDPOINT:}                     # LocalStack: http://localhost:4566
+    ledger:
+      base-url: ${RECON_LEDGER_URL:http://localhost:10012}
+      page-size: 500
+    uam:
+      login-url: ${RECON_UAM_LOGIN_URL:http://localhost:10009/auth-service/v1/auth/service-token}
+      product: payments
+      username: ${RECON_SERVICE_USERNAME:}                  # the UAM service account id (POST /v1/admin/service-accounts, role OPS)
+      password: ${RECON_SERVICE_PASSWORD:}                  # its secret; never defaulted, the run fails fast without it
+resilience4j:
+  retry:
+    configs:
+      default:                            # "jittered backoff everywhere" (ARCHITECTURE section 14)
+        max-attempts: 3
+        wait-duration: 200ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        enable-randomized-wait: true
+        randomized-wait-factor: 0.5       # +/-50 % so concurrent callers do not retry in lockstep
+# Flyway runs as the schema OWNER; the application connects as recon_svc (ADR-0018)
+spring.flyway.placeholders.app_role: recon_svc

@@ -1,0 +1,186 @@
+# SEC-15 (ADR-0019): schema migrations run as Jobs holding the owner credentials; the Deployments never get them.
+# Apply and wait for these before rolling the Deployments (their SchemaVersionGuard refuses to start on a pending schema).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: payment-api-migrate
+  labels: {app.kubernetes.io/name: payment-api-migrate, app.kubernetes.io/part-of: payments}
+spec:
+  backoffLimit: 0            # a failed migration is looked at, not retried
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: payment-api-migrate, app.kubernetes.io/part-of: payments}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: payments/payment-api:latest      # the same image as the Deployment, pinned to the same digest
+          args: ["--spring.profiles.active=prod,migrate"]
+          envFrom:
+            - secretRef: {name: payments-payment-api-migrate}   # DB_URL, DB_MIGRATION_USER, DB_MIGRATION_PASSWORD only
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: orchestrator-migrate
+  labels: {app.kubernetes.io/name: orchestrator-migrate, app.kubernetes.io/part-of: payments}
+spec:
+  backoffLimit: 0            # a failed migration is looked at, not retried
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: orchestrator-migrate, app.kubernetes.io/part-of: payments}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: payments/orchestrator:latest      # the same image as the Deployment, pinned to the same digest
+          args: ["--spring.profiles.active=prod,migrate"]
+          envFrom:
+            - secretRef: {name: payments-orchestrator-migrate}   # DB_URL, DB_MIGRATION_USER, DB_MIGRATION_PASSWORD only
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ledger-service-migrate
+  labels: {app.kubernetes.io/name: ledger-service-migrate, app.kubernetes.io/part-of: payments}
+spec:
+  backoffLimit: 0            # a failed migration is looked at, not retried
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: ledger-service-migrate, app.kubernetes.io/part-of: payments}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: payments/ledger-service:latest      # the same image as the Deployment, pinned to the same digest
+          args: ["--spring.profiles.active=prod,migrate"]
+          envFrom:
+            - secretRef: {name: payments-ledger-service-migrate}   # DB_URL, DB_MIGRATION_USER, DB_MIGRATION_PASSWORD only
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: fraud-screening-migrate
+  labels: {app.kubernetes.io/name: fraud-screening-migrate, app.kubernetes.io/part-of: payments}
+spec:
+  backoffLimit: 0            # a failed migration is looked at, not retried
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: fraud-screening-migrate, app.kubernetes.io/part-of: payments}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: payments/fraud-screening:latest      # the same image as the Deployment, pinned to the same digest
+          args: ["--spring.profiles.active=prod,migrate"]
+          envFrom:
+            - secretRef: {name: payments-fraud-screening-migrate}   # DB_URL, DB_MIGRATION_USER, DB_MIGRATION_PASSWORD only
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: reconciliation-migrate
+  labels: {app.kubernetes.io/name: reconciliation-migrate, app.kubernetes.io/part-of: payments}
+spec:
+  backoffLimit: 0            # a failed migration is looked at, not retried
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: reconciliation-migrate, app.kubernetes.io/part-of: payments}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: payments/reconciliation:latest      # the same image as the Deployment, pinned to the same digest
+          args: ["--spring.profiles.active=prod,migrate"]
+          envFrom:
+            - secretRef: {name: payments-reconciliation-migrate}   # DB_URL, DB_MIGRATION_USER, DB_MIGRATION_PASSWORD only
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}

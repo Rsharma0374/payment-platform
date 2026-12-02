@@ -1,0 +1,10 @@
+target/
+logs/
+*.log
+.env
+.idea/
+*.iml
+.DS_Store
+.pids/
+.otel/
+.dev-auth/

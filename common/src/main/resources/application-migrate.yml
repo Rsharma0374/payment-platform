@@ -1,0 +1,13 @@
+# Migration mode (SEC-15, ADR-0019): `--spring.profiles.active=prod,migrate` runs Flyway as the schema OWNER and exits.
+# Listed after `prod`, this file overrides it. The owner credentials are read ONLY here, from the migration process's own
+# environment (scripts/systemd/payments-migrate@.service, /etc/payments/<svc>.migrate.env); the service never has them.
+spring:
+  main:
+    web-application-type: none
+  flyway:
+    enabled: true
+    user: ${DB_MIGRATION_USER}
+    password: ${DB_MIGRATION_PASSWORD}
+payments:
+  schema:
+    require-current: false

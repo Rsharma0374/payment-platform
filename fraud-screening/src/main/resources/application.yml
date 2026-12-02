@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: fraud-screening
+  config:
+    import: classpath:payments-common.yml
+server:
+  port: 10013
+spring.data.redis.timeout: 200ms
+spring.data.redis.connect-timeout: 200ms
+payments:
+  fraud:
+    velocity:
+      max-per-minute: 5            # default for VELOCITY_COUNT when the rule has no maxCount param
+    streams:
+      enabled: true
+      state-dir: ${FRAUD_STREAMS_STATE_DIR:${java.io.tmpdir}/payments-fraud-streams}
+# DLQ inspection / replay (OPS): only the topics this service consumes
+payments.dlq.topics: payments.saga.commands.fraud
+# Flyway runs as the schema OWNER; the application connects as fraud_svc (ADR-0018)
+spring.flyway.placeholders.app_role: fraud_svc

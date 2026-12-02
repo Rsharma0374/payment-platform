@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/ledger_db
+    username: ledger_svc
+    # DEV ONLY default; matches infra/postgres/init.sql. Override via LEDGER_DB_PASSWORD (.env).
+    password: ${LEDGER_DB_PASSWORD:ledger_dev}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    # migrations run as the schema owner; the app itself connects as ledger_svc (least privilege)
+    user: ledger_owner
+    password: ${LEDGER_OWNER_PASSWORD:ledger_owner_dev}
+payments:
+  security:
+    permit-swagger: true
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+logging:
+  level:
+    com.guardianservices.payments: DEBUG
+management:
+  server:
+    # actuator (metrics for Prometheus) lives on a loopback-only port, never on the public one (SECURITY A3/A8)
+    port: 20012
+    address: 127.0.0.1

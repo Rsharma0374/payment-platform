@@ -1,0 +1,92 @@
+apiVersion: 1
+# ARCHITECTURE section 11: "Grafana alert if > 0 after a run".
+# recon_open_breaks{type} is a gauge of breaks that are not yet RESOLVED, so the alert stays firing until OPS
+# investigates and resolves every break (a counter would fire once and then look healthy).
+groups:
+  - orgId: 1
+    name: reconciliation
+    folder: Payments
+    interval: 1m
+    rules:
+      - uid: recon-open-breaks
+        title: Reconciliation has unresolved breaks
+        condition: C
+        for: 0m
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(recon_open_breaks) or vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+              datasource: { type: __expr__, uid: __expr__ }
+        annotations:
+          summary: "{{ $values.B }} reconciliation break(s) are open"
+          description: >-
+            The ledger and the scheme's settlement file disagree. Open the break report
+            (GET /api/v1/recon/runs/{date}) and investigate or resolve each break.
+        labels:
+          severity: warning
+          service: reconciliation
+      - uid: recon-run-failed
+        title: Reconciliation run failed
+        condition: C
+        for: 0m
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(increase(recon_runs_total{status="FAILED"}[1h])) or vector(0)
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+              datasource: { type: __expr__, uid: __expr__ }
+        annotations:
+          summary: "A reconciliation run failed in the last hour"
+          description: >-
+            The settlement file is missing, invalid or tampered with, or the ledger could not be read.
+            See failureReason on GET /api/v1/recon/runs.
+        labels:
+          severity: critical
+          service: reconciliation

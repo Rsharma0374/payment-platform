@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <springProperty scope="context" name="SERVICE" source="spring.application.name" defaultValue="payments"/>
+
+    <!-- JSON logs; message goes through the shared redaction filter (SECURITY.md A7) -->
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp/>
+                <logLevel/>
+                <loggerName/>
+                <threadName/>
+                <provider class="com.guardianservices.payments.common.telemetry.RedactingMessageJsonProvider"/>
+                <!-- correlationId, transferId, sagaId, userId, commandId when present in MDC -->
+                <mdc/>
+                <stackTrace/>
+                <pattern>
+                    <pattern>{"service":"${SERVICE}"}</pattern>
+                </pattern>
+            </providers>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="JSON"/>
+    </root>
+</configuration>

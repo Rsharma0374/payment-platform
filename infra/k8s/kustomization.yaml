@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: payments
+resources:
+  - namespace.yaml
+  - payment-api.yaml
+  - orchestrator.yaml
+  - ledger-service.yaml
+  - fraud-screening.yaml
+  - reconciliation.yaml
+  - network-policies.yaml
+  - migrate-jobs.yaml
+# Secrets (payments-<service>-env), Postgres, Kafka and Redis are NOT part of this kustomization: they come from the
+# platform team's secret store and managed services. Pin images with:  kustomize edit set image payments/payment-api=<digest>

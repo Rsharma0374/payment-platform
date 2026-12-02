@@ -1,0 +1,39 @@
+# One-shot schema migration for one service (SEC-15, ADR-0019): runs the service's own jar in the `migrate` profile as the
+# schema OWNER and exits. It is the only process that ever holds DB_MIGRATION_USER / DB_MIGRATION_PASSWORD.
+#   sudo systemctl start payments-migrate@ledger-service     (the deployment does this before restarting payments-ledger-service)
+# /etc/payments/<svc>.migrate.env: DB_URL, DB_MIGRATION_USER, DB_MIGRATION_PASSWORD; root:root mode 0600, so the `payments`
+# user that runs the services cannot read it (systemd reads EnvironmentFile as root).
+[Unit]
+Description=Payments schema migration for %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=payments-migrate
+Group=payments-migrate
+WorkingDirectory=/opt/payments/%i
+EnvironmentFile=/etc/payments/%i.migrate.env
+ExecStart=/usr/bin/java -Xmx256m -jar /opt/payments/%i/%i.jar --spring.profiles.active=prod,migrate
+TimeoutStartSec=600
+# never restarted automatically: a failed migration must stop the deployment and be looked at
+Restart=no
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077

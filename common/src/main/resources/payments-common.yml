@@ -1,0 +1,85 @@
+# Shared defaults, imported by every service via spring.config.import=classpath:payments-common.yml
+spring:
+  jackson:
+    mapper:
+      # "100" must not become 100: amounts are JSON integers only
+      allow-coercion-of-scalars: false
+    deserialization:
+      fail-on-unknown-properties: true
+      # 100.5 must be rejected, never silently truncated to 100 (no floating point in the money path)
+      accept-float-as-int: false
+    default-property-inclusion: non_null
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      max-poll-records: 50
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual
+      immediate-stop: false
+server:
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+spring.lifecycle.timeout-per-shutdown-phase: 30s
+# ARCHITECTURE section 14: on SIGTERM listeners stop polling after the current record, the in-flight outbox publish
+# and DB transactions complete, within the 30 s budget
+spring.task.scheduling.shutdown.await-termination: true
+spring.task.scheduling.shutdown.await-termination-period: 25s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+      # DEGRADED = Kafka unreachable but the outbox is buffering (ARCHITECTURE section 14): still serving, not DOWN
+      status:
+        order: DOWN,OUT_OF_SERVICE,DEGRADED,UP,UNKNOWN
+        http-mapping:
+          DEGRADED: 200
+  metrics:
+    tags:
+      service: ${spring.application.name}
+    distribution:
+      # bucket series so Grafana can histogram_quantile() latency (dashboards in infra/grafana/dashboards)
+      percentiles-histogram:
+        http.server.requests: true
+        spring.kafka.listener: true
+payments:
+  security:
+    jwks-uri: ${PAYMENTS_JWKS_URI:http://localhost:10009/auth-service/.well-known/jwks.json}
+    issuer: ${PAYMENTS_ISSUER:https://uam.guardianservices.in}
+    product: payments
+    permit-swagger: false
+  outbox:
+    poll-interval: 200ms
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

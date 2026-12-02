@@ -1,0 +1,7 @@
+com.guardianservices.payments.common.CommonAutoConfiguration
+com.guardianservices.payments.common.security.PaymentsSecurityAutoConfiguration
+com.guardianservices.payments.common.dlq.DlqAutoConfiguration
+com.guardianservices.payments.common.audit.AuditAutoConfiguration
+com.guardianservices.payments.common.kafka.KafkaSecurityAutoConfiguration
+com.guardianservices.payments.common.migration.SchemaVersionAutoConfiguration
+com.guardianservices.payments.common.openapi.OpenApiAutoConfiguration

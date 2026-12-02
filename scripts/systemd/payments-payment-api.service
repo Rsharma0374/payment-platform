@@ -1,0 +1,50 @@
+# Payments API (transfers, approvals). Install: sudo cp payments-payment-api.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now payments-payment-api
+# Secrets live in /etc/payments/payment-api.env (root:payments, mode 0640 or stricter; see env.example for the NAMES only).
+[Unit]
+Description=Payments API (transfers, approvals)
+Documentation=https://github.com/Rsharma0374/payment-platform
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=payments
+Group=payments
+WorkingDirectory=/opt/payments/payment-api
+EnvironmentFile=/etc/payments/payment-api.env
+Environment=MANAGEMENT_PORT=20010
+ExecStart=/usr/bin/java -Xmx384m -XX:+ExitOnOutOfMemoryError -jar /opt/payments/payment-api/payment-api.jar --spring.profiles.active=prod
+# SIGTERM -> Spring graceful shutdown (stop polling, finish the in-flight record, flush the outbox, <= 30 s)
+# -> exit 143, which is a clean stop, not a failure.
+KillSignal=SIGTERM
+SuccessExitStatus=143
+TimeoutStopSec=45
+Restart=always
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+# Hardening (SECURITY A8): no new privileges, read-only OS, private /tmp, only the sockets the service needs.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+UMask=0077
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
